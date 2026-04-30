@@ -271,43 +271,108 @@ class CMSFingerprinter:
     def _extract_version_from_header(self, response: requests.Response, 
                                       cms_name: str) -> Optional[str]:
         """从响应头中提取版本信息"""
-        # 检查Server头
-        if "Server" in response.headers:
-            server_header = response.headers["Server"]
-            
-            # Apache版本
-            if "Apache" in server_header:
-                match = re.search(r"Apache/([\d.]+)", server_header)
+        cms_lower = cms_name.lower()
+        
+        # 根据CMS类型优先检查特定的版本标识
+        if cms_lower == "thinkphp":
+            # 优先检查 X-Powered-By 中的 ThinkPHP 版本
+            if "X-Powered-By" in response.headers:
+                powered_by = response.headers["X-Powered-By"]
+                match = re.search(r"ThinkPHP/([\d.]+)", powered_by, re.IGNORECASE)
                 if match:
                     return match.group(1)
-            
-            # Nginx版本
-            if "nginx" in server_header:
-                match = re.search(r"nginx/([\d.]+)", server_header)
-                if match:
-                    return match.group(1)
-            
-            # IIS版本
-            if "IIS" in server_header or "Microsoft-IIS" in server_header:
-                match = re.search(r"IIS/([\d.]+)", server_header, re.IGNORECASE)
+                
+                # 也检查 ThinkPHP X.X 格式
+                match = re.search(r"ThinkPHP\s+([\d.]+)", powered_by, re.IGNORECASE)
                 if match:
                     return match.group(1)
         
-        # 检查X-Powered-By头
+        elif cms_lower == "wordpress":
+            # WordPress 通常从内容提取版本，这里检查一些特殊头
+            if "X-Powered-By" in response.headers:
+                powered_by = response.headers["X-Powered-By"]
+                # 有时可能在PHP版本旁边有提示
+                pass
+        
+        elif cms_lower == "joomla":
+            # Joomla 通常从内容提取版本
+            pass
+        
+        elif cms_lower == "drupal":
+            # Drupal 有 X-Drupal-Cache 头，但版本通常从内容提取
+            pass
+        
+        # 检查X-Powered-By头中的其他框架版本
         if "X-Powered-By" in response.headers:
             powered_by = response.headers["X-Powered-By"]
             
-            # PHP版本
-            if "PHP" in powered_by:
-                match = re.search(r"PHP/([\d.]+)", powered_by)
-                if match:
+            # Laravel
+            if "Laravel" in powered_by:
+                match = re.search(r"Laravel\s*([\d.]*)", powered_by, re.IGNORECASE)
+                if match and match.group(1):
                     return match.group(1)
             
-            # ASP.NET版本
-            if "ASP.NET" in powered_by:
-                match = re.search(r"ASP\.NET ([\d.]+)", powered_by)
-                if match:
+            # Symfony
+            if "Symfony" in powered_by:
+                match = re.search(r"Symfony\s*([\d.]*)", powered_by, re.IGNORECASE)
+                if match and match.group(1):
                     return match.group(1)
+            
+            # CodeIgniter
+            if "CodeIgniter" in powered_by:
+                match = re.search(r"CodeIgniter\s*([\d.]*)", powered_by, re.IGNORECASE)
+                if match and match.group(1):
+                    return match.group(1)
+        
+        # 对于服务器类型的CMS，检查Server头
+        server_cms = ["apache", "nginx", "iis", "tomcat", "jboss", "weblogic", "websphere", "glassfish"]
+        if cms_lower in server_cms:
+            if "Server" in response.headers:
+                server_header = response.headers["Server"]
+                
+                # Apache版本
+                if cms_lower == "apache" and "Apache" in server_header:
+                    match = re.search(r"Apache/([\d.]+)", server_header)
+                    if match:
+                        return match.group(1)
+                
+                # Nginx版本
+                elif cms_lower == "nginx" and "nginx" in server_header:
+                    match = re.search(r"nginx/([\d.]+)", server_header)
+                    if match:
+                        return match.group(1)
+                
+                # IIS版本
+                elif cms_lower == "iis" and ("IIS" in server_header or "Microsoft-IIS" in server_header):
+                    match = re.search(r"IIS/([\d.]+)", server_header, re.IGNORECASE)
+                    if match:
+                        return match.group(1)
+                
+                # Tomcat版本
+                elif cms_lower == "tomcat" and "Tomcat" in server_header:
+                    match = re.search(r"Tomcat/([\d.]+)", server_header, re.IGNORECASE)
+                    if match:
+                        return match.group(1)
+        
+        # 对于非服务器类型的CMS，如果上述检查都失败，检查X-Powered-By中的PHP/ASP.NET版本
+        # 但只有在CMS是基于PHP/ASP.NET的情况下
+        php_cms = ["wordpress", "drupal", "joomla", "thinkphp", "laravel", "codeigniter", "yii", "cakephp", "symfony"]
+        
+        if cms_lower in php_cms:
+            if "X-Powered-By" in response.headers:
+                powered_by = response.headers["X-Powered-By"]
+                
+                # PHP版本（作为后备）
+                if "PHP" in powered_by:
+                    match = re.search(r"PHP/([\d.]+)", powered_by)
+                    if match:
+                        return match.group(1)
+                
+                # ASP.NET版本（作为后备）
+                if "ASP.NET" in powered_by:
+                    match = re.search(r"ASP\.NET ([\d.]+)", powered_by)
+                    if match:
+                        return match.group(1)
         
         return None
     
